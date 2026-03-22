@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Legacy Firewall Checkpoint</title>
+    <style type="text/css">
+      body {
+        margin: 0;
+        padding: 0;
+        background: #021008;
+        background-image: -moz-radial-gradient(center, ellipse cover, #0d341c 0%, #021008 72%);
+        background-image: radial-gradient(ellipse at center, #0d341c 0%, #021008 72%);
+        color: #9ef7a7;
+        font-family: "Courier New", Courier, monospace;
+      }
+
+      .scanline {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: url("data:image/gif;base64,R0lGODlhAQACAIAAAAgICAAAACH5BAAAAAAALAAAAAABAAIAAAICRAEAOw==") repeat;
+        opacity: 0.09;
+        pointer-events: none;
+      }
+
+      .shell {
+        width: 780px;
+        margin: 38px auto;
+        padding: 20px 24px 26px 24px;
+        border: 2px solid #2bb35d;
+        background: #071a10;
+        box-shadow: 0 0 28px #021108;
+      }
+
+      h1 {
+        margin: 0 0 14px 0;
+        font-size: 34px;
+        letter-spacing: 2px;
+      }
+
+      .subtitle {
+        font-size: 15px;
+        color: #7de48d;
+        margin-bottom: 22px;
+      }
+
+      .dashboard {
+        overflow: hidden;
+        margin-bottom: 16px;
+      }
+
+      .pear-panel {
+        float: left;
+        width: 262px;
+        margin-right: 18px;
+      }
+
+      .status-panel {
+        overflow: hidden;
+      }
+
+      .panel {
+        border: 1px solid #2bb35d;
+        background: #051109;
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+
+      .status-row {
+        margin: 10px 0;
+      }
+
+      .label {
+        display: inline-block;
+        width: 150px;
+      }
+
+      .pending {
+        color: #d8fba4;
+      }
+
+      .ok {
+        color: #61ff7a;
+      }
+
+      .bad {
+        color: #ff857a;
+      }
+
+      .pear-shell {
+        min-height: 292px;
+        border: 1px solid #2f6740;
+        background: #030b06;
+        padding: 12px 10px 10px 10px;
+      }
+
+      .pear-screen {
+        min-height: 200px;
+        border: 1px dashed #385948;
+        background: #07120b;
+        padding: 8px 4px;
+      }
+
+      .pear {
+        margin: 0;
+        text-align: center;
+        font-size: 18px;
+        line-height: 1.02;
+        font-weight: bold;
+        white-space: pre;
+        color: #8f9892;
+        text-shadow: 0 0 7px #243129;
+      }
+
+      .pear-loading {
+        color: #95a19a;
+        text-shadow: 0 0 10px #2d3631;
+      }
+
+      .pear-success {
+        color: #7dff8d;
+        text-shadow: 0 0 12px #1f8c35;
+      }
+
+      .pear-fail {
+        color: #ff6d64;
+        text-shadow: 0 0 12px #8f231d;
+      }
+
+      .pear-caption {
+        margin-top: 10px;
+        font-size: 13px;
+        color: #84bc91;
+        text-align: center;
+        line-height: 1.4;
+      }
+
+      .meter {
+        margin-top: 10px;
+        height: 8px;
+        border: 1px solid #40674b;
+        background: #020703;
+      }
+
+      .meter-bar {
+        width: 0%;
+        height: 8px;
+        background: #90a9a1;
+      }
+
+      .hint {
+        font-size: 14px;
+        color: #78c784;
+        margin-top: 18px;
+      }
+
+      .footnote {
+        font-size: 13px;
+        color: #5f9e6b;
+        margin-top: 20px;
+      }
+    </style>
+    <script type="text/javascript">window.OG_BROWSER_CONFIG = {{CONFIG_JSON}};</script>
+    <script type="text/javascript" src="/static/firewall.js"></script>
+  </head>
+  <body>
+    <div class="scanline"></div>
+    <div class="shell">
+      <h1>CLOUDPEAR LEGACY INSPECTION FIREWALL</h1>
+      <div class="subtitle">Traffic is being compared against an OG browser baseline.</div>
+      <div class="dashboard">
+        <div class="panel pear-panel">
+          <div class="pear-shell">
+            <div class="pear-screen">
+<pre id="pearArt" class="pear pear-loading">    __
+  .'  `.
+ /  .-. \
+|  /   \ |
+|  \   / |
+|   | |  |
+ \  |_| /
+  `-._.-'</pre>
+            </div>
+            <div class="pear-caption" id="pearCaption">
+              Orchard scanner idle.
+              <br>
+              Awaiting orchard scanner results.
+            </div>
+            <div class="meter"><div id="meterBar" class="meter-bar"></div></div>
+          </div>
+        </div>
+        <div class="panel status-panel">
+          <div id="scanText">Booting packet scanner...</div>
+          <div class="status-row"><span class="label">User-Agent Proof</span><span id="uaStatus" class="pending">pending</span></div>
+          <div class="status-row"><span class="label">Request Check</span><span id="httpStatus" class="pending">pending</span></div>
+          <div class="status-row"><span class="label">Secure Check</span><span id="httpsStatus" class="pending">pending</span></div>
+          <div class="status-row"><span class="label">Pear Integrity</span><span id="pearStatus" class="pending">cooling</span></div>
+        </div>
+      </div>
+      <div class="panel" id="resultBox">
+        Initializing challenge state. The scanner will inspect your browser and route you to the final page if you match the OG baseline.
+      </div>
+      <div class="footnote">Client-side check expects the original OG_Browser user-agent.</div>
+    </div>
+  </body>
+</html>

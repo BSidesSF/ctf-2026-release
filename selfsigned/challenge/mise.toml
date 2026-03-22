@@ -1,0 +1,14 @@
+[tools]
+go = "1.25.7"
+
+[tasks.build]
+description = 'build selfsigned binary'
+run = 'go build -o selfsigned ./cmd/selfsigned'
+
+[tasks.test]
+description = 'run tests'
+run = 'go test ./...'
+
+[tasks.serve]
+description = 'run server'
+run = 'go run ./cmd/webui'

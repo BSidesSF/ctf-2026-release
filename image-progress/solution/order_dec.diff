@@ -1,0 +1,107 @@
+diff --git a/lib/jxl/dec_frame.cc b/lib/jxl/dec_frame.cc
+index 3bc8fd39..c78a9af0 100644
+--- a/lib/jxl/dec_frame.cc
++++ b/lib/jxl/dec_frame.cc
+@@ -60,6 +60,54 @@
+ namespace jxl {
+ 
+ namespace {
++bool ShouldPrintGroupOrder() {
++  static int cached = -1;
++  if (cached == -1) {
++    const char* value = std::getenv("JXL_PRINT_GROUP_ORDER");
++    cached = (value != nullptr && value[0] != '0') ? 1 : 0;
++  }
++  return cached == 1;
++}
++
++void PrintGroupOrder(const FrameDimensions& frame_dim,
++                     const FrameHeader& frame_header,
++                     const std::vector<FrameDecoder::TocEntry>& toc) {
++  const size_t num_groups = frame_dim.num_groups;
++  const size_t ac_global_index = frame_dim.num_dc_groups + 1;
++  fprintf(stderr,
++          "group_order: stream_order toc_entries=%zu num_groups=%zu "
++          "num_passes=%zu\n",
++          toc.size(), num_groups,
++          static_cast<size_t>(frame_header.passes.num_passes));
++  const size_t printable_min = 0x20;
++  const size_t printable_max = 0x7E;
++  for (size_t i = 0; i < toc.size(); ++i) {
++    const size_t id = toc[i].id;
++    if (id == 0) {
++      fprintf(stderr, "group_order: toc=%zu DC_GLOBAL\n", i);
++    } else if (id < ac_global_index) {
++      fprintf(stderr, "group_order: toc=%zu DC_GROUP=%zu\n", i, id - 1);
++    } else if (id == ac_global_index) {
++      fprintf(stderr, "group_order: toc=%zu AC_GLOBAL\n", i);
++    } else {
++      const size_t ac_idx = id - ac_global_index - 1;
++      const size_t ac_group = ac_idx % num_groups;
++      const size_t ac_pass = ac_idx / num_groups;
++      if (ac_pass != 0) {
++        continue;
++      }
++      char printable = ' ';
++      if (ac_group >= printable_min && ac_group <= printable_max) {
++        printable = static_cast<char>(ac_group);
++      }
++      fprintf(stderr,
++              "group_order: toc=%zu AC_PASS=%zu AC_GROUP=%zu "
++              "AC_GROUP_CHAR=%c\n",
++              i, ac_pass, ac_group, printable);
++    }
++  }
++}
++
+ Status DecodeGlobalDCInfo(BitReader* reader, bool is_jpeg,
+                           PassesDecoderState* state, ThreadPool* pool) {
+   JXL_RETURN_IF_ERROR(state->shared_storage.quantizer.Decode(reader));
+@@ -193,6 +241,9 @@ Status FrameDecoder::InitFrame(BitReader* JXL_RESTRICT br, ImageBundle* decoded,
+                   toc_[i].size, toc_[i].id);
+     }
+   }
++  if (ShouldPrintGroupOrder()) {
++    PrintGroupOrder(frame_dim_, frame_header_, toc_);
++  }
+ 
+   JXL_ENSURE((br->TotalBitsConsumed() % kBitsPerByte) == 0);
+   const size_t group_codes_begin = br->TotalBitsConsumed() / kBitsPerByte;
+diff --git a/tools/djxl_main.cc b/tools/djxl_main.cc
+index 5a1d50d3..f84a3e34 100644
+--- a/tools/djxl_main.cc
++++ b/tools/djxl_main.cc
+@@ -223,6 +223,11 @@ struct DecompressArgs {
+     cmdline->AddOptionFlag('\0', "print_read_bytes",
+                            "Print total number of decoded bytes.",
+                            &print_read_bytes, &SetBooleanTrue, 2);
++
++    cmdline->AddOptionFlag(
++        '\0', "print_group_order",
++        "Print the codestream group order as listed in the TOC.",
++        &print_group_order, &SetBooleanTrue, 2);
+   }
+ 
+   // Validate the passed arguments, checking whether all passed options are
+@@ -269,6 +274,7 @@ struct DecompressArgs {
+   std::string background_spec = "white";
+   bool alpha_blend = false;
+   bool print_read_bytes = false;
++  bool print_group_order = false;
+   bool quiet = false;
+   // References (ids) of specific options to check if they were matched.
+   CommandLineParser::OptionId opt_bits_per_sample_id = -1;
+@@ -457,6 +463,13 @@ int main(int argc, const char* argv[]) {
+     fprintf(stderr, "Use '%s -h' for more information\n", argv[0]);
+     return EXIT_FAILURE;
+   }
++  if (args.print_group_order) {
++#if defined(_WIN32)
++    _putenv_s("JXL_PRINT_GROUP_ORDER", "1");
++#else
++    setenv("JXL_PRINT_GROUP_ORDER", "1", 1);
++#endif
++  }
+ 
+   std::vector<uint8_t> compressed;
+   // Reading compressed JPEG XL input

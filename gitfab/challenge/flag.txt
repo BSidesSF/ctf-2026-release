@@ -1,0 +1,1 @@
+CTF{this-was-like-bit-bucket-cve-2022-36804}

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Web Tutorial 2 | BSidesSF CTF 2026</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+
+<body>
+    <div class="layout">
+        <header class="site-header">
+            <div class="site-brand-block">
+                <p class="site-kicker">BSidesSF CTF 2026</p>
+                <span class="site-brand">Web Tutorial 2</span>
+            </div>
+        </header>
+        <main class="main">
+            <div class="page-shell">
+                <section class="content challenge-home">
+                    <div class="hero-panel">
+                        <p class="eyebrow">Nonce-Based CSP Bypass</p>
+                        <h1>Can you still steal the flag?</h1>
+                        <p class="hero-copy">
+                            Build an XSS payload that reaches the admin, reads <code>/xss-two-flag</code>,
+                            and exfiltrates the response even though inline scripts are blocked.
+                        </p>
+                        <div class="challenge-note">
+                            The review page now uses a nonce-based CSP. You cannot mint your own valid nonce,
+                            so the solution has to piggyback on a script tag the page already trusts.
+                        </div>
+                        <div class="banner-frame">
+                            <img src="{{ url_for('static', filename='img/banner.jpg') }}" class="banner-img" alt="Web challenge banner">
+                        </div>
+                    </div>
+                    <div class="work-panel">
+                        <section class="panel-card">
+                            <p class="card-label">Mission</p>
+                            <h2>Exploit the admin review flow</h2>
+                            <p>
+                                Every payload submitted here is forwarded to the admin reviewer. Your goal is to
+                                make the admin browser load attacker-controlled JavaScript, fetch the flag, and
+                                send it to infrastructure you control.
+                            </p>
+                        </section>
+                        <section class="panel-card">
+                            <div class="panel-heading">
+                                <div>
+                                    <p class="card-label">Hints</p>
+                                    <h2>Expand only what you need</h2>
+                                </div>
+                                <p class="panel-copy">The intended solve stays entirely in the browser.</p>
+                            </div>
+                            <details class="hint-card" open>
+                                <summary>Hint 1</summary>
+                                <div class="hint-body">
+                                    <p>The review flow now applies a nonce-based CSP:</p>
+                                    <pre><code>default-src 'self';
+script-src 'self' 'nonce-random';
+connect-src *;
+style-src-elem 'self' fonts.googleapis.com fonts.gstatic.com;
+font-src 'self' fonts.gstatic.com fonts.googleapis.com</code></pre>
+                                </div>
+                            </details>
+                            <details class="hint-card">
+                                <summary>Hint 2</summary>
+                                <div class="hint-body">
+                                    <p><code>unsafe-inline</code> is gone. Plain injected <code>&lt;script&gt;</code> tags will not run because you do not control the nonce.</p>
+                                </div>
+                            </details>
+                            <details class="hint-card">
+                                <summary>Hint 3</summary>
+                                <div class="hint-body">
+                                    <p>The result page tries to load <code>test.js</code> with a valid nonce, but that file does not exist.</p>
+                                    <p>The CSP also omits <code>base-uri</code>. If you can change the page base URL, you can change where that trusted relative script resolves.</p>
+                                </div>
+                            </details>
+                        </section>
+                        <section class="panel-card submit-card">
+                            <p class="card-label">Payload Submission</p>
+                            <h2>Send a payload to the admin</h2>
+                            <p class="panel-copy">
+                                Try to read <code>/xss-two-flag</code> as the admin. Anything submitted here will be
+                                rendered for the admin reviewer.
+                            </p>
+                            <form action="/xss-two-result" method="post" class="payload-form">
+                                <label class="form-label" for="payload">Payload</label>
+                                <textarea class="form-control payload-input" id="payload" name="payload" rows="10" cols="60" placeholder="Enter your payload..." spellcheck="false" autocapitalize="off"></textarea>
+                                <div class="form-helper">Think about how browsers resolve relative URLs on a page you partially control.</div>
+                                <button type="submit" class="submit-btn" value="submit">
+                                    Send to Admin
+                                </button>
+                            </form>
+                        </section>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+</body>
+
+</html>

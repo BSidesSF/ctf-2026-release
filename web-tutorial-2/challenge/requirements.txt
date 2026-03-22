@@ -1,0 +1,4 @@
+flask
+flask_csp
+flask-talisman
+requests

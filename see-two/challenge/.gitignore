@@ -1,0 +1,6 @@
+bin/clients/client_1_alice
+bin/clients/client_2_bob
+bin/clients/client_3_charlie
+bin/clients/client_4_danny
+bin/server
+scripts/go1.22.5.linux-amd64.tar.gz

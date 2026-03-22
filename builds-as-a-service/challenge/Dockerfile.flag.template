@@ -1,0 +1,3 @@
+FROM alpine:3.23.3
+RUN echo BUILD_VERSION_PLACEHOLDER > /tmp/version
+RUN --mount=type=secret,id=flag cp /run/secrets/flag /flag.txt

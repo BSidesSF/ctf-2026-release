@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DodecaCrypt</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}" />
+    <style>
+      :root {
+        --bg0: #0e1620;
+        --bg1: #152539;
+        --ink: #e9f0f8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: radial-gradient(circle at 20% 20%, var(--bg1), var(--bg0));
+        color: var(--ink);
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        position: relative;
+        overflow-x: hidden;
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-image: url("{{ url_for('static', filename='120cell.svg') }}");
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: max(100vw, 100vh) max(100vw, 100vh);
+        opacity: 0.28;
+      }
+      main {
+        width: min(92vw, 900px);
+        text-align: center;
+      }
+      h1 {
+        margin: 0 0 0.8rem;
+        font-weight: 700;
+        font-size: clamp(1.2rem, 2vw + 0.8rem, 2rem);
+      }
+      p {
+        margin: 0 0 1rem;
+        opacity: 0.85;
+      }
+      .controls {
+        margin: 0 auto 1rem;
+        width: min(90vw, 760px);
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.75rem;
+        display: none;
+      }
+      .controls label {
+        display: grid;
+        gap: 0.35rem;
+        text-align: left;
+        font-size: 0.9rem;
+      }
+      .controls input {
+        width: 100%;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: rgba(0, 0, 0, 0.3);
+        color: var(--ink);
+        border-radius: 8px;
+        padding: 0.45rem 0.55rem;
+      }
+      .panel {
+        margin: 0 auto 1rem;
+        width: min(90vw, 760px);
+        display: grid;
+        gap: 0.7rem;
+      }
+      .panel label {
+        display: grid;
+        gap: 0.35rem;
+        font-size: 0.9rem;
+        text-align: left;
+      }
+      .panel input,
+      .panel textarea,
+      .panel button {
+        width: 100%;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: rgba(0, 0, 0, 0.3);
+        color: var(--ink);
+        border-radius: 8px;
+        padding: 0.45rem 0.55rem;
+        font: inherit;
+      }
+      .panel textarea {
+        min-height: 4.8rem;
+        resize: vertical;
+      }
+      .panel button {
+        cursor: pointer;
+        background: rgba(255, 255, 255, 0.18);
+      }
+      .status {
+        width: min(90vw, 760px);
+        margin: 0 auto 0.8rem;
+        text-align: left;
+        font-size: 0.9rem;
+        opacity: 0.9;
+      }
+      canvas {
+        width: min(90vw, 760px);
+        aspect-ratio: 1 / 1;
+        display: block;
+        margin: 0 auto;
+        background: rgba(255, 255, 255, 0.09);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>DodecaCrypt</h1>
+      <div class="controls">
+        <label>
+          X Tilt (deg)
+          <input id="ax" type="number" step="0.1" value="45" />
+        </label>
+        <label>
+          Y Yaw (deg)
+          <input id="ay" type="number" step="0.1" value="0" />
+        </label>
+        <label>
+          Z Roll (deg)
+          <input id="az" type="number" step="0.1" value="0" />
+        </label>
+      </div>
+      <div class="panel">
+        <label>
+          Message
+          <textarea id="message" maxlength="371">EXAMPLE_MESSAGE_HERE</textarea>
+        </label>
+        <label>
+          Secret Key
+          <input id="key" type="text" value="SECRETKEY" />
+        </label>
+        <button id="encrypt-btn" type="button">Encrypt</button>
+      </div>
+      <div class="status" id="status"></div>
+      <canvas id="view" width="900" height="900"></canvas>
+    </main>
+    <script src="{{ url_for('static', filename='dodecahedron.js') }}"></script>
+  </body>
+</html>

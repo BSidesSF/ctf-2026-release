@@ -1,0 +1,13 @@
+#!/bin/bash -eu
+set -o pipefail
+
+cd $HOME
+
+cat << EOF
+Welcome to BSidesSF 2026 CtF - Terminal Challenges!
+
+Quit lion around and help me find the flag!
+
+The current working directory is: $PWD
+You are logged in as: $(whoami)
+EOF

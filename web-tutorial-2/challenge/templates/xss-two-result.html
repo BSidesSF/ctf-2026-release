@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Web Tutorial 2 Output | BSidesSF CTF 2026</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+
+<body>
+    <div class="layout">
+        <header class="site-header">
+            <div class="site-brand-block">
+                <p class="site-kicker">BSidesSF CTF 2026</p>
+                <span class="site-brand">Web Tutorial 2</span>
+            </div>
+        </header>
+        <main class="main">
+            <div class="page-shell">
+                <section class="content result-page">
+                    <section class="result-hero">
+                        <div class="result-hero-copy">
+                            <p class="eyebrow">Submission Preview</p>
+                            <h1>Payload Review Console</h1>
+                            <p class="hero-copy">
+                                This page shows the exact payload that will be rendered for the admin reviewer,
+                                including the same nonce-protected asset load used in the real review flow.
+                            </p>
+                        </div>
+                        <div class="result-status-card">
+                            <p class="card-label">Review Status</p>
+                            <div class="status-stack">
+                                <span class="status-pill status-pill-success">Submission received</span>
+                                <span class="status-pill">Raw payload preserved</span>
+                                <span class="status-pill">Nonce-bearing script load enabled</span>
+                            </div>
+                            <p class="status-note">
+                                The output below is intentionally unsafe and mirrors what the admin bot sees.
+                            </p>
+                        </div>
+                    </section>
+                    <section class="panel-card result-summary-card">
+                        <div class="result-summary">
+                            <div>
+                                <p class="card-label">What You&rsquo;re Seeing</p>
+                                <h2>Rendered output plus one trusted script tag</h2>
+                            </div>
+                            <p class="panel-copy">
+                                The left panel shows the submitted payload as text. The right panel renders it
+                                without escaping, then attempts to load <code>test.js</code> using a valid CSP nonce.
+                            </p>
+                        </div>
+                    </section>
+                    <div class="result-grid">
+                        <section class="panel-card result-card result-card-raw">
+                            <div class="result-card-head">
+                                <div>
+                                    <p class="card-label">Raw Input</p>
+                                    <h2>Submitted Payload</h2>
+                                </div>
+                                <span class="result-badge">Literal view</span>
+                            </div>
+                            <pre class="result-code"><code>{{ payload }}</code></pre>
+                        </section>
+                        <section class="panel-card result-card result-card-rendered">
+                            <div class="result-card-head">
+                                <div>
+                                    <p class="card-label">Rendered Output</p>
+                                    <h2>Browser Preview</h2>
+                                </div>
+                                <span class="result-badge result-badge-accent">Unsafe render</span>
+                            </div>
+                            <div class="render-frame">
+                                <div class="render-output">
+                                    {% autoescape false %}
+                                    {{ payload }}
+                                    {% endautoescape %}
+                                    <!-- Note: test.js does not exist. -->
+                                    <script nonce="{{ csp_nonce() }}" src="test.js"></script>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                    <div class="result-actions">
+                        <a class="primary-link" href="/xss-two#payload">Try Another Payload</a>
+                        <a class="secondary-link" href="/xss-two">Back to challenge</a>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+</body>
+
+</html>

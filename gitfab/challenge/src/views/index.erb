@@ -1,0 +1,24 @@
+<h1 class="mb-3">Repository Files</h1>
+
+<p><strong>CTF Note: I chose the repo more or less at random - it's just something I worked on recently - it's not a hint :)</strong></p>
+
+<table class="table table-striped table-hover table-sm">
+  <thead>
+    <tr>
+      <th>Path</th>
+      <th class="text-end">Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% files.each do |f| %>
+      <tr>
+        <td><a href="/file/<%= h f %>"><%= h f %></a></td>
+        <td class="text-end">
+          <a class="btn btn-sm btn-outline-primary" href="/file/<%= h f %>">View</a>
+          <a class="btn btn-sm btn-outline-secondary" href="/history/<%= h f %>">History</a>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+

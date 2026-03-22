@@ -1,0 +1,25 @@
+# This is the standard metadata for a challenge with a server-side component.
+# In terms of file structure, please also have the following:
+#
+# - A challenge/ folder with everything needed to create the challenge assets
+# - A distfiles/ folder which contains all files (or symlinks to files) that
+#   will be attached to the challenge
+# - A solution/ folder with a working solution to the challenge (or a README.md
+#   file documenting the solution)
+
+version: 'beta1'
+name: 'flag-factory-pro'
+author: 'symmetric'
+flag: 'CTF{circuit_network_combinator}'
+description: |
+  Shoot, the trial on our copy of FlagFactory Pro expired right before we needed it for the CTF! Can you help?
+value: 1000 # Leave this as 1000 unless you have a reason to change it
+tags:
+  - 'RE'
+  - 'Crypto'
+port: 10110
+protocol: 'tcp' # accepted: http, https, tcp, udp
+#flag_path: '/path/to/ctf/flag.txt' # Optional; but helpful for players
+use_podperconn: true
+notes: |
+  Private notes on deployment, setup, etc.

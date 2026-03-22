@@ -1,0 +1,21 @@
+# This is the standard metadata for a challenge with a server-side component.
+# In terms of file structure, please also have the following:
+#
+# - A challenge/ folder with everything needed to create the challenge assets
+# - A distfiles/ folder which contains all files (or symlinks to files) that
+#   will be attached to the challenge
+# - A solution/ folder with a working solution to the challenge (or a README.md
+#   file documenting the solution)
+
+version: 'beta1'
+name: 'caesar1'
+author: 'mrdebator'
+flag: 'CTF{h4ck1ng_1n_c_sh4rp}'
+description: |
+  We intercepted a weirdly glitched file. Apparently, Julius likes to switch things up often, every 10 pixels.
+value: 1000 # Leave this as 1000 unless you have a reason to change it
+tags:
+  - 'Forensics'
+  - 'Crypto'
+notes: |
+  Private notes on deployment, setup, etc.

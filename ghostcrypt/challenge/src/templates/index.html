@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GhostCrypt</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --img-w: 640;
+        --img-h: 640;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #111;
+        color: #f5f5f5;
+        font-family: "DejaVu Sans", sans-serif;
+      }
+
+      .container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
+        padding: 0.35rem 1rem;
+        width: min(96vw, 980px);
+      }
+
+      .image-stack {
+        position: relative;
+        width: min(95vw, calc(var(--img-w) * 1px));
+        height: auto;
+        aspect-ratio: calc(var(--img-w) / var(--img-h));
+        border: 1px solid #444;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+
+      .image-stack img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+
+      #flicker-overlay,
+      #strike-overlay,
+      #letter-overlay {
+        opacity: 0;
+      }
+
+      #letter-overlay.flash {
+        animation: overlay-flash 700ms linear forwards;
+      }
+
+      @keyframes overlay-flash {
+        0% {
+          opacity: 0;
+        }
+        2.857% {
+          opacity: 1;
+        }
+        88.571% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+        }
+      }
+
+      .top-controls {
+        position: absolute;
+        top: 0.55rem;
+        right: 0.55rem;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+
+      .mute-toggle,
+      .lightning-toggle {
+        border: 1px solid #444;
+        background: rgba(32, 32, 32, 0.9);
+        color: inherit;
+        border-radius: 6px;
+        padding: 0.35rem 0.55rem;
+        cursor: pointer;
+        font-weight: 600;
+        line-height: 1;
+      }
+
+      .mute-toggle:hover,
+      .lightning-toggle:hover {
+        background: rgba(45, 45, 45, 0.92);
+      }
+
+      .mute-toggle:focus-visible,
+      .lightning-toggle:focus-visible {
+        outline: 2px solid #f5f5f5;
+        outline-offset: 2px;
+      }
+
+      .arcana-display {
+        position: absolute;
+        right: 0.55rem;
+        bottom: 0.55rem;
+        z-index: 10;
+        border: 1px solid #444;
+        border-radius: 6px;
+        background: rgba(17, 17, 17, 0.85);
+        color: #f5f5f5;
+        padding: 0.3rem 0.5rem;
+        font-size: 0.85rem;
+        opacity: 0;
+        transition: opacity 120ms linear;
+        pointer-events: none;
+      }
+
+      .arcana-display.visible {
+        opacity: 1;
+      }
+
+      .invoke-form {
+        width: min(95vw, 900px);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: 0.6rem;
+        align-items: end;
+      }
+
+      .summon-row {
+        width: min(95vw, 900px);
+        display: flex;
+        justify-content: center;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+      }
+
+      .field label {
+        font-size: 0.85rem;
+        color: #d6d6d6;
+      }
+
+      .field input {
+        border: 1px solid #444;
+        background: #202020;
+        color: inherit;
+        border-radius: 6px;
+        padding: 0.45rem 0.55rem;
+        font-size: 0.95rem;
+      }
+
+      #arcana {
+        width: 11ch;
+      }
+
+      .field input:focus-visible {
+        outline: 2px solid #f5f5f5;
+        outline-offset: 2px;
+      }
+
+      .buttons {
+        width: min(90vw, 900px);
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
+        gap: 0.4rem;
+      }
+
+      button {
+        border: 1px solid #444;
+        background: #202020;
+        color: inherit;
+        border-radius: 6px;
+        padding: 0.5rem 0.7rem;
+        cursor: pointer;
+        font-weight: 600;
+      }
+
+      button:hover {
+        background: #2d2d2d;
+      }
+
+      button:disabled {
+        background: #3b3b3b;
+        border-color: #555;
+        color: #9b9b9b;
+        cursor: not-allowed;
+      }
+
+      button:focus-visible {
+        outline: 2px solid #f5f5f5;
+        outline-offset: 2px;
+      }
+
+      @media (max-width: 840px) {
+        .invoke-form {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <div class="image-stack" aria-live="polite">
+        <img id="base-image" src="/grid/off.avif" alt="GhostCrypt base image" />
+        <img id="flicker-overlay" alt="Flicker overlay" />
+        <img id="strike-overlay" alt="Lightning overlay" />
+        <img id="letter-overlay" alt="Selected letter overlay" />
+        <div class="top-controls">
+          <button id="mute-toggle" class="mute-toggle" type="button" aria-pressed="false">
+            Sound: On
+          </button>
+          <button
+            id="lightning-toggle"
+            class="lightning-toggle"
+            type="button"
+            aria-pressed="false"
+          >
+            Lightning: On
+          </button>
+        </div>
+        <div id="arcana-display" class="arcana-display"></div>
+      </div>
+
+      <form id="invoke-form" class="invoke-form" method="post" action="/">
+        <div class="field">
+          <label for="incantation">Incantation</label>
+          <input
+            id="incantation"
+            name="incantation"
+            type="text"
+            maxlength="100"
+            value="{{ incantation }}"
+            autocomplete="off"
+          />
+        </div>
+        <div class="field">
+          <label for="arcana">Arcana</label>
+          <input
+            id="arcana"
+            name="arcana"
+            type="text"
+            maxlength="10"
+            value="{{ arcana }}"
+            autocomplete="off"
+          />
+        </div>
+        <button id="invoke-button" type="submit">Invoke</button>
+      </form>
+      <div class="summon-row">
+        <button
+          id="summon-litany-button"
+          type="button"
+          title="FLAG: 'CTF{<summon litany>}'. Interpret litany as all lowercase, no spaces."
+        >
+          Summon Litany
+        </button>
+      </div>
+
+      {% if show_debug_buttons %}
+      <div class="buttons" id="buttons"></div>
+      {% endif %}
+    </main>
+
+    <script>
+      const letters = "abcdefghijklmnopqrstuvwxyz".split("");
+      const debugButtonsEnabled = {{ show_debug_buttons | tojson }};
+      let playbackSequence = {{ playback_sequence | tojson }};
+      let currentArcana = {{ arcana | tojson }};
+      const LETTER_FADE_IN_MS = 20;
+      const LETTER_HOLD_MS = 600;
+      const LETTER_FADE_OUT_MS = 80;
+      const LETTER_FLASH_TOTAL_MS = LETTER_FADE_IN_MS + LETTER_HOLD_MS + LETTER_FADE_OUT_MS;
+      const LETTER_SEQUENCE_GAP_MS = 500;
+      const SPACE_PAUSE_MS = 500;
+      const STRIKE_EFFECT_MS = 3000;
+      const STORAGE_KEYS = {
+        soundMuted: "ghostcrypt.soundMuted",
+        lightningEnabled: "ghostcrypt.lightningEnabled",
+        incantation: "ghostcrypt.incantation",
+        arcana: "ghostcrypt.arcana",
+      };
+
+      const buttons = document.getElementById("buttons");
+      const container = document.querySelector(".container");
+      const imageStack = document.querySelector(".image-stack");
+      const flickerOverlay = document.getElementById("flicker-overlay");
+      const strikeOverlay = document.getElementById("strike-overlay");
+      const letterOverlay = document.getElementById("letter-overlay");
+      const muteToggle = document.getElementById("mute-toggle");
+      const lightningToggle = document.getElementById("lightning-toggle");
+      const invokeButton = document.getElementById("invoke-button");
+      const summonLitanyButton = document.getElementById("summon-litany-button");
+      const summonRow = document.querySelector(".summon-row");
+      const invokeForm = document.getElementById("invoke-form");
+      const incantationInput = document.getElementById("incantation");
+      const arcanaInput = document.getElementById("arcana");
+      const arcanaDisplay = document.getElementById("arcana-display");
+      const rootStyle = document.documentElement.style;
+      const ambienceSamples = [
+        "/ambience/horror_1.webm",
+        "/ambience/horror_2.webm",
+        "/ambience/horror_3.webm",
+        "/ambience/horror_4.webm",
+        "/ambience/horror_5.webm",
+        "/ambience/horror_6.webm",
+        "/ambience/horror_7.webm",
+        "/ambience/horror_8.webm",
+        "/ambience/horror_9.webm",
+      ];
+      const electricLoop = new Audio("/ambience/electric.webm");
+      const strikeSound = new Audio("/ambience/strike.webm");
+      electricLoop.loop = true;
+      electricLoop.preload = "auto";
+      strikeSound.preload = "auto";
+      const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+      const electricAudioContext = AudioContextCtor ? new AudioContextCtor() : null;
+      const electricGainNode = electricAudioContext ? electricAudioContext.createGain() : null;
+      const electricSourceNode = electricAudioContext
+        ? electricAudioContext.createMediaElementSource(electricLoop)
+        : null;
+      if (electricSourceNode && electricGainNode && electricAudioContext) {
+        electricGainNode.gain.value = 0;
+        electricSourceNode.connect(electricGainNode);
+        electricGainNode.connect(electricAudioContext.destination);
+      }
+
+      let ambienceMuted = false;
+      let lightningEnabled = true;
+      let audioUnlocked = false;
+      let electricReady = false;
+      let flashToken = 0;
+
+      const resolveImageSrc = (letter) => {
+        const lowered = letter.toLowerCase();
+        const imageLetter = lowered === "i" ? "j" : lowered;
+        return `/grid/${imageLetter}.avif`;
+      };
+      const randomInt = (min, max) =>
+        Math.floor(Math.random() * (max - min + 1)) + min;
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const randomFlickerSrc = () =>
+        Math.random() < 0.68 ? "/grid/off_dim.avif" : "/grid/off_bright.avif";
+      const randomStrikeSrc = () =>
+        Math.random() < 0.35 ? "/grid/strike_bright.avif" : "/grid/strike.avif";
+      const animateOpacity = (element, from, to, duration) =>
+        element
+          .animate(
+            [{ opacity: from }, { opacity: to }],
+            { duration, fill: "forwards", easing: "linear" }
+          )
+          .finished;
+      const randomAmbientDelayMs = () => {
+        const minDelay = 30000;
+        const meanExtra = 30000;
+        const extra = -Math.log(1 - Math.random()) * meanExtra;
+        return Math.round(minDelay + extra);
+      };
+      const randomAmbientSample = () =>
+        ambienceSamples[randomInt(0, ambienceSamples.length - 1)];
+      const readStoredBoolean = (key, defaultValue) => {
+        const value = window.localStorage.getItem(key);
+        if (value === null) {
+          return defaultValue;
+        }
+        return value === "true";
+      };
+      const updateMuteButton = () => {
+        muteToggle.textContent = ambienceMuted ? "Sound: Off" : "Sound: On";
+        muteToggle.setAttribute("aria-pressed", ambienceMuted ? "true" : "false");
+      };
+      const updateLightningButton = () => {
+        lightningToggle.textContent = lightningEnabled ? "Lightning: On" : "Lightning: Off";
+        lightningToggle.setAttribute("aria-pressed", lightningEnabled ? "false" : "true");
+      };
+      const setArcanaDisplay = (arcana) => {
+        arcanaDisplay.textContent = `Arcana: ${arcana}`;
+      };
+      const setInvocationDisabled = (disabled) => {
+        invokeButton.disabled = disabled;
+        summonLitanyButton.disabled = disabled;
+      };
+      const showArcanaDisplay = () => {
+        arcanaDisplay.classList.add("visible");
+      };
+      const hideArcanaDisplay = () => {
+        arcanaDisplay.classList.remove("visible");
+      };
+      const silenceElectricNow = () => {
+        if (!electricGainNode || !electricAudioContext) {
+          return;
+        }
+        const now = electricAudioContext.currentTime;
+        if (typeof electricGainNode.gain.cancelAndHoldAtTime === "function") {
+          electricGainNode.gain.cancelAndHoldAtTime(now);
+        } else {
+          electricGainNode.gain.cancelScheduledValues(now);
+          electricGainNode.gain.setValueAtTime(electricGainNode.gain.value, now);
+        }
+        electricGainNode.gain.setValueAtTime(0, now);
+      };
+      const ensureElectricReady = async () => {
+        if (!electricAudioContext) {
+          return;
+        }
+        if (electricAudioContext.state === "suspended") {
+          await electricAudioContext.resume();
+        }
+        if (!electricReady) {
+          await electricLoop.play();
+          electricReady = true;
+        }
+      };
+      const triggerElectricPulse = async () => {
+        if (!electricGainNode || !electricAudioContext || ambienceMuted || !audioUnlocked) {
+          return;
+        }
+        try {
+          await ensureElectricReady();
+        } catch (_) {
+          return;
+        }
+
+        const now = electricAudioContext.currentTime;
+        const fadeInSeconds = LETTER_FADE_IN_MS / 1000;
+        const holdSeconds = LETTER_HOLD_MS / 1000;
+        const fadeOutSeconds = LETTER_FADE_OUT_MS / 1000;
+        if (typeof electricGainNode.gain.cancelAndHoldAtTime === "function") {
+          electricGainNode.gain.cancelAndHoldAtTime(now);
+        } else {
+          electricGainNode.gain.cancelScheduledValues(now);
+          electricGainNode.gain.setValueAtTime(electricGainNode.gain.value, now);
+        }
+        electricGainNode.gain.linearRampToValueAtTime(1, now + fadeInSeconds);
+        electricGainNode.gain.setValueAtTime(1, now + fadeInSeconds + holdSeconds);
+        electricGainNode.gain.linearRampToValueAtTime(
+          0,
+          now + fadeInSeconds + holdSeconds + fadeOutSeconds
+        );
+      };
+      const unlockAudio = async () => {
+        audioUnlocked = true;
+        try {
+          await ensureElectricReady();
+        } catch (_) {
+          // Ignore autoplay errors. Future interactions will retry.
+        }
+      };
+
+      const flashLetter = (letter) => {
+        flashToken += 1;
+        const token = flashToken;
+        const nextSrc = resolveImageSrc(letter);
+
+        return new Promise((resolve) => {
+          letterOverlay.classList.remove("flash");
+          letterOverlay.style.opacity = "0";
+          letterOverlay.removeAttribute("src");
+
+          const pending = new Image();
+          pending.src = nextSrc;
+
+          const startFlash = () => {
+            if (token !== flashToken) {
+              resolve();
+              return;
+            }
+
+            letterOverlay.src = nextSrc;
+            letterOverlay.alt = `Overlay letter ${letter.toUpperCase()}`;
+            void letterOverlay.offsetWidth;
+            letterOverlay.classList.add("flash");
+            void triggerElectricPulse();
+
+            window.setTimeout(() => {
+              resolve();
+            }, LETTER_FLASH_TOTAL_MS);
+          };
+
+          if (pending.complete) {
+            startFlash();
+            return;
+          }
+
+          pending.onload = startFlash;
+          pending.onerror = startFlash;
+        });
+      };
+
+      const runIncantationPlayback = async (sequence, displayArcana) => {
+        if (!Array.isArray(sequence) || sequence.length === 0) {
+          return;
+        }
+
+        setArcanaDisplay(displayArcana);
+        try {
+          showArcanaDisplay();
+
+          for (const letter of sequence) {
+            if (letter === " ") {
+              await sleep(SPACE_PAUSE_MS);
+              continue;
+            }
+            await flashLetter(letter);
+            await sleep(LETTER_SEQUENCE_GAP_MS);
+          }
+        } finally {
+          hideArcanaDisplay();
+        }
+      };
+
+      const runStrikeVisuals = async () => {
+        const startedAt = performance.now();
+        while (performance.now() - startedAt < STRIKE_EFFECT_MS) {
+          const calmGap = Math.random() < 0.22 ? randomInt(180, 450) : randomInt(20, 130);
+          await sleep(calmGap);
+          if (performance.now() - startedAt >= STRIKE_EFFECT_MS) {
+            break;
+          }
+
+          const burstCount = Math.random() < 0.55 ? randomInt(2, 5) : 1;
+          for (let i = 0; i < burstCount; i += 1) {
+            if (performance.now() - startedAt >= STRIKE_EFFECT_MS) {
+              break;
+            }
+
+            const fadeInMs = randomInt(8, 40);
+            const holdMs = randomInt(6, 35);
+            const fadeOutMs = randomInt(15, 70);
+
+            strikeOverlay.src = randomStrikeSrc();
+            strikeOverlay.style.opacity = "0";
+            void strikeOverlay.offsetWidth;
+
+            await animateOpacity(strikeOverlay, 0, 1, fadeInMs);
+            await sleep(holdMs);
+            await animateOpacity(strikeOverlay, 1, 0, fadeOutMs);
+            strikeOverlay.removeAttribute("src");
+
+            if (i < burstCount - 1) {
+              await sleep(randomInt(8, 35));
+            }
+          }
+        }
+        strikeOverlay.style.opacity = "0";
+        strikeOverlay.removeAttribute("src");
+      };
+
+      const triggerStrikeEffect = async () => {
+        if (!ambienceMuted && audioUnlocked) {
+          try {
+            strikeSound.currentTime = 0;
+            await strikeSound.play();
+          } catch (_) {
+            // Ignore playback errors and continue visual effect.
+          }
+        }
+        await runStrikeVisuals();
+      };
+
+      // Warm image cache to reduce decode/paint races when switching letters.
+      for (const letter of letters) {
+        const preload = new Image();
+        preload.src = resolveImageSrc(letter);
+      }
+      for (const src of [
+        "/grid/off.avif",
+        "/grid/off_dim.avif",
+        "/grid/off_bright.avif",
+        "/grid/strike.avif",
+        "/grid/strike_bright.avif",
+      ]) {
+        const preload = new Image();
+        preload.src = src;
+      }
+
+      const baseImage = new Image();
+      baseImage.src = "/grid/off.avif";
+      const updateImageStackSize = () => {
+        const w = baseImage.naturalWidth;
+        const h = baseImage.naturalHeight;
+        if (!w || !h) {
+          return;
+        }
+
+        const maxW = window.innerWidth * 0.95;
+        const containerStyles = window.getComputedStyle(container);
+        const paddingTop = parseFloat(containerStyles.paddingTop) || 0;
+        const paddingBottom = parseFloat(containerStyles.paddingBottom) || 0;
+        const gap = parseFloat(containerStyles.rowGap || containerStyles.gap) || 0;
+        const visibleRows = debugButtonsEnabled && buttons ? 4 : 3;
+        const reservedH =
+          (invokeForm?.offsetHeight || 0) +
+          (summonRow?.offsetHeight || 0) +
+          (debugButtonsEnabled && buttons ? buttons.offsetHeight : 0) +
+          paddingTop +
+          paddingBottom +
+          gap * (visibleRows - 1) +
+          10;
+        const maxH = Math.max(160, window.innerHeight - reservedH);
+        const scale = Math.min(maxW / w, maxH / h, 1);
+        imageStack.style.width = `${Math.floor(w * scale)}px`;
+        imageStack.style.height = `${Math.floor(h * scale)}px`;
+      };
+
+      baseImage.onload = () => {
+        rootStyle.setProperty("--img-w", String(baseImage.naturalWidth));
+        rootStyle.setProperty("--img-h", String(baseImage.naturalHeight));
+        updateImageStackSize();
+      };
+      window.addEventListener("resize", updateImageStackSize);
+
+      const runFlickerLoop = async () => {
+        while (true) {
+          const calmGap = Math.random() < 0.18 ? randomInt(700, 1700) : randomInt(120, 520);
+          await sleep(calmGap);
+
+          const burstCount = Math.random() < 0.35 ? randomInt(2, 4) : 1;
+          for (let i = 0; i < burstCount; i += 1) {
+            const fadeInMs = randomInt(35, 120);
+            const holdMs = randomInt(20, 90);
+            const fadeOutMs = randomInt(45, 140);
+
+            flickerOverlay.src = randomFlickerSrc();
+            flickerOverlay.style.opacity = "0";
+            void flickerOverlay.offsetWidth;
+
+            await animateOpacity(flickerOverlay, 0, 1, fadeInMs);
+            await sleep(holdMs);
+            await animateOpacity(flickerOverlay, 1, 0, fadeOutMs);
+            flickerOverlay.removeAttribute("src");
+
+            if (i < burstCount - 1) {
+              await sleep(randomInt(15, 90));
+            }
+          }
+        }
+      };
+
+      void runFlickerLoop();
+      ambienceMuted = readStoredBoolean(STORAGE_KEYS.soundMuted, false);
+      lightningEnabled = readStoredBoolean(STORAGE_KEYS.lightningEnabled, true);
+      const storedIncantation = window.localStorage.getItem(STORAGE_KEYS.incantation);
+      const storedArcana = window.localStorage.getItem(STORAGE_KEYS.arcana);
+      if (storedIncantation !== null) {
+        incantationInput.value = storedIncantation;
+      }
+      if (storedArcana !== null) {
+        arcanaInput.value = storedArcana;
+      }
+      hideArcanaDisplay();
+      setArcanaDisplay(currentArcana);
+      updateMuteButton();
+      updateLightningButton();
+      document.addEventListener("pointerdown", () => void unlockAudio(), { once: true });
+      document.addEventListener("keydown", () => void unlockAudio(), { once: true });
+      muteToggle.addEventListener("click", () => {
+        ambienceMuted = !ambienceMuted;
+        if (ambienceMuted) {
+          silenceElectricNow();
+        }
+        window.localStorage.setItem(STORAGE_KEYS.soundMuted, String(ambienceMuted));
+        updateMuteButton();
+      });
+      lightningToggle.addEventListener("click", () => {
+        lightningEnabled = !lightningEnabled;
+        window.localStorage.setItem(STORAGE_KEYS.lightningEnabled, String(lightningEnabled));
+        updateLightningButton();
+      });
+      incantationInput.addEventListener("input", () => {
+        window.localStorage.setItem(STORAGE_KEYS.incantation, incantationInput.value);
+      });
+      arcanaInput.addEventListener("input", () => {
+        window.localStorage.setItem(STORAGE_KEYS.arcana, arcanaInput.value);
+      });
+
+      const scheduleAmbient = () => {
+        window.setTimeout(async () => {
+          if (!ambienceMuted && audioUnlocked) {
+            const audio = new Audio(randomAmbientSample());
+            audio.volume = 0.8;
+            try {
+              await audio.play();
+            } catch (_) {
+              // Ignore autoplay errors; next scheduled event will retry.
+            }
+          }
+          scheduleAmbient();
+        }, randomAmbientDelayMs());
+      };
+
+      scheduleAmbient();
+
+      const runInvocation = async (payloadPromise, shouldPersistFields) => {
+        setInvocationDisabled(true);
+        try {
+          await unlockAudio();
+          let strikeEffectPromise = null;
+          if (lightningEnabled) {
+            strikeEffectPromise = triggerStrikeEffect();
+          }
+          const payload = await payloadPromise;
+
+          if (shouldPersistFields) {
+            incantationInput.value = payload.incantation_text || "";
+            arcanaInput.value = payload.arcana_text || "";
+            currentArcana = payload.arcana_text || "";
+            window.localStorage.setItem(STORAGE_KEYS.incantation, incantationInput.value);
+            window.localStorage.setItem(STORAGE_KEYS.arcana, arcanaInput.value);
+          }
+
+          const sequence = Array.isArray(payload.playback_sequence) ? payload.playback_sequence : [];
+          const displayArcana =
+            payload.display_arcana || (shouldPersistFields ? currentArcana : "?????????");
+          if (strikeEffectPromise) {
+            await strikeEffectPromise;
+            await sleep(3000);
+          }
+          await runIncantationPlayback(sequence, displayArcana);
+        } catch (_) {
+          // Keep current UI state on invoke failures.
+        } finally {
+          setInvocationDisabled(false);
+        }
+      };
+
+      invokeForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const formData = new FormData(invokeForm);
+        const payloadPromise = fetch("/invoke", { method: "POST", body: formData }).then(
+          async (response) => {
+            if (!response.ok) {
+              throw new Error("Invoke failed");
+            }
+            return response.json();
+          }
+        );
+        await runInvocation(payloadPromise, true);
+      });
+
+      summonLitanyButton.addEventListener("click", async () => {
+        const payloadPromise = fetch("/summon-litany", { method: "POST" }).then(
+          async (response) => {
+          if (!response.ok) {
+            throw new Error("Summon Litany failed");
+          }
+          return response.json();
+          }
+        );
+        await runInvocation(payloadPromise, false);
+      });
+
+      if (debugButtonsEnabled && buttons) {
+        for (const letter of letters) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = letter;
+          button.setAttribute("aria-label", `Show ${letter}`);
+          button.addEventListener("click", () => {
+            void flashLetter(letter);
+          });
+          buttons.appendChild(button);
+        }
+      }
+
+      if (playbackSequence.length > 0) {
+        void runIncantationPlayback(playbackSequence, currentArcana);
+      }
+    </script>
+  </body>
+</html>

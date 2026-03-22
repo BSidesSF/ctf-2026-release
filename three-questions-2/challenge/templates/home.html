@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three Questions Part 2</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+
+<body class="home-body">
+    <!-- debug endpoints: /debug/game-state?... -->
+    <div class="game-wrap">
+        <header class="game-header">
+            <h1>Three Questions Part 2</h1>
+            <p class="subtitle">Pick from six yes/no questions, then guess the character.</p>
+        </header>
+
+        <div class="outcome alert alert-info {% if not msg %}hidden{% endif %}" id="status-message">
+            <strong>{{ msg }}</strong>
+        </div>
+
+        {% if reveal %}
+        <div class="reveal alert alert-success">
+            The answer was <strong>{{ reveal }}</strong>.
+        </div>
+        {% endif %}
+        {% if flag %}
+        <div class="flag alert alert-success">
+            <strong>{{ flag }}</strong>
+        </div>
+        {% endif %}
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Questions</h2>
+                <span class="panel-meta" id="question-count"
+                    data-count="{{ asked_count }}"
+                    data-total="{{ total_questions }}"
+                    data-limit="{{ max_questions }}">
+                    Asked {{ asked_count }} of {{ total_questions }} (limit {{ max_questions }})
+                </span>
+            </div>
+            <div class="question-grid">
+                {% for question in questions %}
+                <button class="question-btn"
+                    data-id="{{ question.index }}"
+                    {% if question.asked or game_state in ['WON','LOST'] or asked_count >= max_questions %}disabled{% endif %}>
+                    {{ question.text }}
+                </button>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Answers</h2>
+            </div>
+            <ul class="history-list" id="history-list">
+                {% for item in history %}
+                <li class="history-item">
+                    <span class="history-question">{{ item.text }}</span>
+                    <span class="history-answer {% if item.answer %}answer-yes{% else %}answer-no{% endif %}">
+                        {{ 'Yes' if item.answer else 'No' }}
+                    </span>
+                </li>
+                {% endfor %}
+            </ul>
+            <p class="muted {% if history %}hidden{% endif %}" id="history-empty">
+                No questions asked yet.
+            </p>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Make a Guess</h2>
+            </div>
+            <div class="guess-controls">
+                <input id="guess-input" class="form-control" type="text" placeholder="Type the character name"
+                    {% if game_state in ['WON','LOST'] %}disabled{% endif %}>
+                <button id="guess-btn" class="btn btn-primary"
+                    {% if game_state in ['WON','LOST'] %}disabled{% endif %}>
+                    Guess
+                </button>
+            </div>
+            <p class="note">You can guess at any time. Your guess ends the round.</p>
+        </section>
+
+        {% if game_state in ['WON','LOST'] %}
+        <a href="/new-game" class="btn btn-secondary btn-large btn-block">Start new round</a>
+        {% endif %}
+        <a href="/logout" class="btn btn-secondary btn-large btn-block">Logout</a>
+    </div>
+    <script src="{{ url_for('static', filename='js/jquery-4.0.0.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/game.js') }}"></script>
+</body>
+
+</html>

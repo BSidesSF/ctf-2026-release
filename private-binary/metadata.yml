@@ -1,0 +1,26 @@
+# This is the standard metadata for a challenge with a server-side component.
+# In terms of file structure, please also have the following:
+#
+# - A challenge/ folder with everything needed to create the challenge assets
+# - A distfiles/ folder which contains all files (or symlinks to files) that
+#   will be attached to the challenge
+# - A solution/ folder with a working solution to the challenge (or a README.md
+#   file documenting the solution)
+
+version: 'beta1'
+name: 'Private Binary'
+author: 'mrdebator'
+flag: 'CTF{fl4t_b1n4r13s_4r3_m3t4_c00l}'
+description: |
+  I managed to exfiltrate a highly classified, encrypted executable, but no tool I throw at it can parse it. It
+  doesn't even have an ELF header!
+
+  Fortunately, I also managed to exfiltrate the custom Linux Kernel Module (`loader.ko`) that the target system
+  uses to execute these files.
+
+  How does the executable run without an ELF header? Does the kernel module have something to do with it?
+value: 1000 # Leave this as 1000 unless you have a reason to change it
+tags:
+  - 'RE'
+  - 'Crypto'
+notes: |

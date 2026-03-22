@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Web Tutorial 1 Output | BSidesSF CTF 2026</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+
+<body>
+    <div class="layout">
+        <header class="site-header">
+            <div class="site-brand-block">
+                <p class="site-kicker">BSidesSF CTF 2026</p>
+                <span class="site-brand">Web Tutorial 1</span>
+            </div>
+        </header>
+        <main class="main">
+            <div class="page-shell">
+                <section class="content result-page">
+                    <section class="result-hero">
+                        <div class="result-hero-copy">
+                            <p class="eyebrow">Submission Preview</p>
+                            <h1>Payload Review Console</h1>
+                            <p class="hero-copy">
+                                Your payload has been captured for review. This screen shows the exact submitted
+                                input alongside the rendered output so you can quickly validate structure,
+                                escaping, and browser behavior.
+                            </p>
+                        </div>
+                        <div class="result-status-card">
+                            <p class="card-label">Review Status</p>
+                            <div class="status-stack">
+                                <span class="status-pill status-pill-success">Submission received</span>
+                                <span class="status-pill">Raw payload preserved</span>
+                                <span class="status-pill">Rendered output shown live</span>
+                            </div>
+                            <p class="status-note">
+                                Use the preview to verify that your script lands exactly where you expect before
+                                iterating on the next submission.
+                            </p>
+                        </div>
+                    </section>
+                    <section class="panel-card result-summary-card">
+                        <div class="result-summary">
+                            <div>
+                                <p class="card-label">What You’re Seeing</p>
+                                <h2>Raw input and execution surface</h2>
+                            </div>
+                            <p class="panel-copy">
+                                The left panel shows the submitted payload as text. The right panel renders that
+                                same payload without escaping, matching the challenge behavior.
+                            </p>
+                        </div>
+                    </section>
+                    <div class="result-grid">
+                        <section class="panel-card result-card result-card-raw">
+                            <div class="result-card-head">
+                                <div>
+                                    <p class="card-label">Raw Input</p>
+                                    <h2>Submitted Payload</h2>
+                                </div>
+                                <span class="result-badge">Literal view</span>
+                            </div>
+                            <pre class="result-code"><code>{{ payload }}</code></pre>
+                        </section>
+                        <section class="panel-card result-card result-card-rendered">
+                            <div class="result-card-head">
+                                <div>
+                                    <p class="card-label">Rendered Output</p>
+                                    <h2>Browser Preview</h2>
+                                </div>
+                                <span class="result-badge result-badge-accent">Unsafe render</span>
+                            </div>
+                            <div class="render-frame">
+                                <div class="render-output">
+                                    {% autoescape false %}
+                                    {{ payload }}
+                                    {% endautoescape %}
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                    <div class="result-actions">
+                        <a class="primary-link" href="/xss-one#payload">Try Another Payload</a>
+                        <a class="secondary-link" href="/xss-one">Back to challenge</a>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+</body>
+
+</html>
