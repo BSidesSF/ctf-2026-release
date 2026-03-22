@@ -1,0 +1,1 @@
+CTF{no_imports_no_re_amirite}

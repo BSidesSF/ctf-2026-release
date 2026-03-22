@@ -1,0 +1,7 @@
+[
+  { "name": "Dorothy Gale", "show": "The Wizard of Oz", "answers": [true, true, true, false, true, false] },
+  { "name": "Scarecrow", "show": "The Wizard of Oz", "answers": [false, true, true, false, false, false] },
+  { "name": "Wicked Witch of the West", "show": "The Wizard of Oz", "answers": [true, false, false, true, false, false] },
+  { "name": "Matilda Wormwood", "show": "Matilda", "answers": [true, true, true, true, true, true] },
+  { "name": "Miss Trunchbull", "show": "Matilda", "answers": [true, true, false, false, false, true] }
+]

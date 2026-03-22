@@ -1,0 +1,9 @@
+version: 'beta1'
+name: 'crossworthy2026'
+author: 'ron'
+flag: 'CTF{mp3}'
+description: |
+  Solve the crossword in the program (or attached as an HTML file)! The flag is 70 across, in lowercase (surrounded by `CTF{...}`)
+value: 1000
+tags:
+  - 'Misc'

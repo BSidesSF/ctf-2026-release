@@ -1,0 +1,18 @@
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: see-two-server
+    ports:
+      - "8443:8443"
+    command:
+      - "-addr"
+      - "0.0.0.0:8443"
+      - "-cert-dir"
+      - "/app/certs"
+      - "-db"
+      - "/data/db/see-two.db"
+    volumes:
+      - ./cmd/server/instance:/data/db
+    restart: unless-stopped

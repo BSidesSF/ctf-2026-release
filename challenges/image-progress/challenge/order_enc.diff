@@ -1,0 +1,450 @@
+diff --git a/lib/include/jxl/encode.h b/lib/include/jxl/encode.h
+index b6f16a60..5e8ee650 100644
+--- a/lib/include/jxl/encode.h
++++ b/lib/include/jxl/encode.h
+@@ -209,7 +209,8 @@ typedef enum {
+ 
+   /** Determines the order in which 256x256 regions are stored in the codestream
+    * for progressive rendering. Use -1 for the encoder
+-   * default, 0 for scanline order, 1 for center-first order.
++   * default, 0 for scanline order, 1 for center-first order, 2 for a custom
++   * order read from group_order.txt (non-standard in this build).
+    */
+   JXL_ENC_FRAME_SETTING_GROUP_ORDER = 13,
+ 
+@@ -393,6 +394,11 @@ typedef enum {
+    */
+   JXL_ENC_FRAME_SETTING_DISABLE_PERCEPTUAL_HEURISTICS = 39,
+ 
++  /** Force the number of AC progressive passes for VarDCT. Use -1 for default,
++   * or 1..kMaxNumPasses to override the encoder choice.
++   */
++  JXL_ENC_FRAME_SETTING_FORCE_AC_PASSES = 40,
++
+   /** Enum value not to be used as an option. This value is added to force the
+    * C compiler to have the enum to take a known size.
+    */
+diff --git a/lib/jxl/enc_frame.cc b/lib/jxl/enc_frame.cc
+index b6f6e9ae..a08fb2c9 100644
+--- a/lib/jxl/enc_frame.cc
++++ b/lib/jxl/enc_frame.cc
+@@ -15,8 +15,10 @@
+ #include <cmath>
+ #include <cstddef>
+ #include <cstdint>
++#include <fstream>
+ #include <memory>
+ #include <numeric>
++#include <sstream>
+ #include <utility>
+ #include <vector>
+ 
+@@ -1690,66 +1692,149 @@ Status PermuteGroups(const CompressParams& cparams,
+                      std::vector<coeff_order_t>* permutation,
+                      std::vector<std::unique_ptr<BitWriter>>* group_codes) {
+   const size_t num_groups = frame_dim.num_groups;
+-  if (!cparams.centerfirst || (num_passes == 1 && num_groups == 1)) {
++  if ((cparams.group_order != 1 && cparams.group_order != 2) ||
++      (num_passes == 1 && num_groups == 1)) {
+     return true;
+   }
+-  // Don't permute global DC/AC or DC.
+-  permutation->resize(frame_dim.num_dc_groups + 2);
+-  std::iota(permutation->begin(), permutation->end(), 0);
+-  std::vector<coeff_order_t> ac_group_order(num_groups);
+-  std::iota(ac_group_order.begin(), ac_group_order.end(), 0);
+-  size_t group_dim = frame_dim.group_dim;
+-
+-  // The center of the image is either given by parameters or chosen
+-  // to be the middle of the image by default if center_x, center_y resp.
+-  // are not provided.
+-
+-  int64_t imag_cx;
+-  if (cparams.center_x != static_cast<size_t>(-1)) {
+-    JXL_RETURN_IF_ERROR(cparams.center_x < frame_dim.xsize);
+-    imag_cx = cparams.center_x;
+-  } else {
+-    imag_cx = frame_dim.xsize / 2;
+-  }
++  const size_t expected_size =
++      frame_dim.num_dc_groups + 2 + num_passes * num_groups;
++  if (group_codes->size() != expected_size) {
++    fprintf(stderr,
++            "group_order: unexpected group_codes size (got %zu, expected %zu)\n",
++            group_codes->size(), expected_size);
++    return JXL_FAILURE("Unexpected group_codes size");
++  }
++  std::vector<coeff_order_t> inv_ac_group_order(num_groups, 0);
++  if (cparams.group_order == 1) {
++    // Don't permute global DC/AC or DC.
++    permutation->resize(frame_dim.num_dc_groups + 2);
++    std::iota(permutation->begin(), permutation->end(), 0);
++    std::vector<coeff_order_t> ac_group_order(num_groups);
++    std::iota(ac_group_order.begin(), ac_group_order.end(), 0);
++    size_t group_dim = frame_dim.group_dim;
++
++    // The center of the image is either given by parameters or chosen
++    // to be the middle of the image by default if center_x, center_y resp.
++    // are not provided.
++
++    int64_t imag_cx;
++    if (cparams.center_x != static_cast<size_t>(-1)) {
++      JXL_RETURN_IF_ERROR(cparams.center_x < frame_dim.xsize);
++      imag_cx = cparams.center_x;
++    } else {
++      imag_cx = frame_dim.xsize / 2;
++    }
+ 
+-  int64_t imag_cy;
+-  if (cparams.center_y != static_cast<size_t>(-1)) {
+-    JXL_RETURN_IF_ERROR(cparams.center_y < frame_dim.ysize);
+-    imag_cy = cparams.center_y;
+-  } else {
+-    imag_cy = frame_dim.ysize / 2;
+-  }
+-
+-  // The center of the group containing the center of the image.
+-  int64_t cx = (imag_cx / group_dim) * group_dim + group_dim / 2;
+-  int64_t cy = (imag_cy / group_dim) * group_dim + group_dim / 2;
+-  // This identifies in what area of the central group the center of the image
+-  // lies in.
+-  double direction = -std::atan2(imag_cy - cy, imag_cx - cx);
+-  // This identifies the side of the central group the center of the image
+-  // lies closest to. This can take values 0, 1, 2, 3 corresponding to left,
+-  // bottom, right, top.
+-  int64_t side = std::fmod((direction + 5 * kPi / 4), 2 * kPi) * 2 / kPi;
+-  auto get_distance_from_center = [&](size_t gid) {
+-    Rect r = frame_dim.GroupRect(gid);
+-    int64_t gcx = r.x0() + group_dim / 2;
+-    int64_t gcy = r.y0() + group_dim / 2;
+-    int64_t dx = gcx - cx;
+-    int64_t dy = gcy - cy;
+-    // The angle is determined by taking atan2 and adding an appropriate
+-    // starting point depending on the side we want to start on.
+-    double angle = std::remainder(
+-        std::atan2(dy, dx) + kPi / 4 + side * (kPi / 2), 2 * kPi);
+-    // Concentric squares in clockwise order.
+-    return std::make_pair(std::max(std::abs(dx), std::abs(dy)), angle);
+-  };
+-  std::sort(ac_group_order.begin(), ac_group_order.end(),
+-            [&](coeff_order_t a, coeff_order_t b) {
+-              return get_distance_from_center(a) < get_distance_from_center(b);
+-            });
+-  std::vector<coeff_order_t> inv_ac_group_order(ac_group_order.size(), 0);
+-  for (size_t i = 0; i < ac_group_order.size(); i++) {
+-    inv_ac_group_order[ac_group_order[i]] = i;
++    int64_t imag_cy;
++    if (cparams.center_y != static_cast<size_t>(-1)) {
++      JXL_RETURN_IF_ERROR(cparams.center_y < frame_dim.ysize);
++      imag_cy = cparams.center_y;
++    } else {
++      imag_cy = frame_dim.ysize / 2;
++    }
++
++    // The center of the group containing the center of the image.
++    int64_t cx = (imag_cx / group_dim) * group_dim + group_dim / 2;
++    int64_t cy = (imag_cy / group_dim) * group_dim + group_dim / 2;
++    // This identifies in what area of the central group the center of the image
++    // lies in.
++    double direction = -std::atan2(imag_cy - cy, imag_cx - cx);
++    // This identifies the side of the central group the center of the image
++    // lies closest to. This can take values 0, 1, 2, 3 corresponding to left,
++    // bottom, right, top.
++    int64_t side = std::fmod((direction + 5 * kPi / 4), 2 * kPi) * 2 / kPi;
++    auto get_distance_from_center = [&](size_t gid) {
++      Rect r = frame_dim.GroupRect(gid);
++      int64_t gcx = r.x0() + group_dim / 2;
++      int64_t gcy = r.y0() + group_dim / 2;
++      int64_t dx = gcx - cx;
++      int64_t dy = gcy - cy;
++      // The angle is determined by taking atan2 and adding an appropriate
++      // starting point depending on the side we want to start on.
++      double angle = std::remainder(
++          std::atan2(dy, dx) + kPi / 4 + side * (kPi / 2), 2 * kPi);
++      // Concentric squares in clockwise order.
++      return std::make_pair(std::max(std::abs(dx), std::abs(dy)), angle);
++    };
++    std::sort(ac_group_order.begin(), ac_group_order.end(),
++              [&](coeff_order_t a, coeff_order_t b) {
++                return get_distance_from_center(a) <
++                       get_distance_from_center(b);
++              });
++    for (size_t i = 0; i < ac_group_order.size(); i++) {
++      inv_ac_group_order[ac_group_order[i]] = i;
++    }
++  } else if (cparams.group_order == 2) {
++    // Don't permute global DC/AC or DC.
++    permutation->resize(frame_dim.num_dc_groups + 2);
++    std::iota(permutation->begin(), permutation->end(), 0);
++    const char kGroupOrderFilename[] = "group_order.txt";
++    std::ifstream input(kGroupOrderFilename);
++    if (!input.is_open()) {
++      fprintf(stderr, "group_order=2: failed to open %s\n",
++              kGroupOrderFilename);
++      return JXL_FAILURE("Failed to open group_order.txt");
++    }
++    size_t file_count = 0;
++    long long file_max = -1;
++    {
++      std::string scan_line;
++      while (std::getline(input, scan_line)) {
++        std::istringstream scan_iss(scan_line);
++        long long gid_ll;
++        if (!(scan_iss >> gid_ll)) {
++          continue;
++        }
++        long long extra;
++        if (scan_iss >> extra) {
++          fprintf(stderr, "group_order=2: invalid line '%s'\n",
++                  scan_line.c_str());
++          return JXL_FAILURE("Invalid group_order.txt line");
++        }
++        file_count++;
++        if (gid_ll > file_max) file_max = gid_ll;
++      }
++    }
++    if (file_count > num_groups ||
++        file_max >= static_cast<long long>(num_groups)) {
++      fprintf(stderr,
++              "group_order=2: order file does not match %zu-group frame; "
++              "skipping custom order\n",
++              num_groups);
++      permutation->clear();
++      return true;
++    }
++    input.clear();
++    input.seekg(0, std::ios::beg);
++    std::vector<bool> seen(num_groups, false);
++    std::string line;
++    size_t order_pos = 0;
++    while (std::getline(input, line)) {
++      std::istringstream iss(line);
++      long long gid_ll;
++      if (!(iss >> gid_ll)) {
++        continue;
++      }
++      long long extra;
++      if (iss >> extra) {
++        fprintf(stderr, "group_order=2: invalid line '%s'\n", line.c_str());
++        return JXL_FAILURE("Invalid group_order.txt line");
++      }
++      size_t gid = static_cast<size_t>(gid_ll);
++      if (seen[gid]) {
++        fprintf(stderr, "group_order=2: duplicate group id: %zu\n", gid);
++        return JXL_FAILURE("group_order.txt has duplicate group id");
++      }
++      seen[gid] = true;
++      inv_ac_group_order[gid] = static_cast<coeff_order_t>(order_pos);
++      order_pos++;
++    }
++    if (order_pos != num_groups) {
++      fprintf(stderr,
++              "group_order=2: missing entries (got %zu, expected %zu)\n",
++              order_pos, num_groups);
++      return JXL_FAILURE("group_order.txt does not list all groups");
++    }
+   }
+   for (size_t i = 0; i < num_passes; i++) {
+     size_t pass_start = permutation->size();
+@@ -2036,6 +2121,10 @@ JXL_NOINLINE Status EncodeFrameStreaming(
+     AuxOut* aux_out) {
+   auto enc_state = jxl::make_unique<PassesEncoderState>(memory_manager);
+   SetProgressiveMode(cparams, &enc_state->progressive_splitter);
++  if (cparams.force_ac_passes > 0) {
++    enc_state->progressive_splitter.SetNumPasses(
++        static_cast<size_t>(cparams.force_ac_passes));
++  }
+   FrameHeader frame_header(metadata);
+   std::unique_ptr<jpeg::JPEGData> jpeg_data;
+   if (frame_data.IsJPEG()) {
+@@ -2159,6 +2248,10 @@ Status EncodeFrameOneShot(JxlMemoryManager* memory_manager,
+                           AuxOut* aux_out) {
+   auto enc_state = jxl::make_unique<PassesEncoderState>(memory_manager);
+   SetProgressiveMode(cparams, &enc_state->progressive_splitter);
++  if (cparams.force_ac_passes > 0) {
++    enc_state->progressive_splitter.SetNumPasses(
++        static_cast<size_t>(cparams.force_ac_passes));
++  }
+   FrameHeader frame_header(metadata);
+   std::unique_ptr<jpeg::JPEGData> jpeg_data;
+   if (frame_data.IsJPEG()) {
+diff --git a/lib/jxl/enc_params.h b/lib/jxl/enc_params.h
+index 2dd57c6f..ab1f159d 100644
+--- a/lib/jxl/enc_params.h
++++ b/lib/jxl/enc_params.h
+@@ -71,6 +71,10 @@ struct CompressParams {
+ 
+   // Put center groups first in the bitstream.
+   bool centerfirst = false;
++  // 0 = scanline order, 1 = center-first, 2 = custom order from group_order.txt.
++  int group_order = 0;
++  // If > 0, force the number of AC progressive passes for VarDCT.
++  int force_ac_passes = 0;
+ 
+   // Pixel coordinates of the center. First group will contain that center.
+   size_t center_x = static_cast<size_t>(-1);
+diff --git a/lib/jxl/enc_progressive_split.h b/lib/jxl/enc_progressive_split.h
+index 3d2eb156..8900c450 100644
+--- a/lib/jxl/enc_progressive_split.h
++++ b/lib/jxl/enc_progressive_split.h
+@@ -77,6 +77,8 @@ class ProgressiveSplitter {
+  public:
+   void SetProgressiveMode(ProgressiveMode mode) { mode_ = mode; }
+ 
++  void SetNumPasses(size_t num_passes) { mode_.num_passes = num_passes; }
++
+   size_t GetNumPasses() const { return mode_.num_passes; }
+ 
+   Status InitPasses(Passes* JXL_RESTRICT passes) const {
+diff --git a/lib/jxl/encode.cc b/lib/jxl/encode.cc
+index 3541573e..795401bd 100644
+--- a/lib/jxl/encode.cc
++++ b/lib/jxl/encode.cc
+@@ -1592,7 +1592,6 @@ JxlEncoderStatus JxlEncoderFrameSettingsSetOption(
+     case JXL_ENC_FRAME_SETTING_GABORISH:
+     case JXL_ENC_FRAME_SETTING_MODULAR:
+     case JXL_ENC_FRAME_SETTING_KEEP_INVISIBLE:
+-    case JXL_ENC_FRAME_SETTING_GROUP_ORDER:
+     case JXL_ENC_FRAME_SETTING_RESPONSIVE:
+     case JXL_ENC_FRAME_SETTING_PROGRESSIVE_AC:
+     case JXL_ENC_FRAME_SETTING_QPROGRESSIVE_AC:
+@@ -1700,7 +1699,14 @@ JxlEncoderStatus JxlEncoderFrameSettingsSetOption(
+           static_cast<jxl::Override>(value);
+       break;
+     case JXL_ENC_FRAME_SETTING_GROUP_ORDER:
+-      frame_settings->values.cparams.centerfirst = (value == 1);
++      if (value < -1 || value > 2) {
++        return JXL_API_ERROR(frame_settings->enc, JXL_ENC_ERR_API_USAGE,
++                             "Group order has to be in [-1..2]");
++      }
++      if (value != -1) {
++        frame_settings->values.cparams.group_order = static_cast<int>(value);
++        frame_settings->values.cparams.centerfirst = (value == 1);
++      }
+       break;
+     case JXL_ENC_FRAME_SETTING_GROUP_ORDER_CENTER_X:
+       if (value < -1) {
+@@ -1734,6 +1740,15 @@ JxlEncoderStatus JxlEncoderFrameSettingsSetOption(
+       }
+       frame_settings->values.cparams.progressive_dc = value;
+       break;
++    case JXL_ENC_FRAME_SETTING_FORCE_AC_PASSES:
++      if (value < -1 ||
++          value > static_cast<int64_t>(jxl::kMaxNumPasses)) {
++        return JXL_API_ERROR(frame_settings->enc, JXL_ENC_ERR_API_USAGE,
++                             "Force AC passes has to be in [-1..kMaxNumPasses]");
++      }
++      frame_settings->values.cparams.force_ac_passes =
++          (value == -1) ? 0 : static_cast<int>(value);
++      break;
+     case JXL_ENC_FRAME_SETTING_PALETTE_COLORS:
+       if (value < -1 || value > 70913) {
+         return JXL_API_ERROR(frame_settings->enc, JXL_ENC_ERR_API_USAGE,
+@@ -1940,6 +1955,7 @@ JxlEncoderStatus JxlEncoderFrameSettingsSetFloatOption(
+     case JXL_ENC_FRAME_SETTING_PROGRESSIVE_AC:
+     case JXL_ENC_FRAME_SETTING_QPROGRESSIVE_AC:
+     case JXL_ENC_FRAME_SETTING_PROGRESSIVE_DC:
++    case JXL_ENC_FRAME_SETTING_FORCE_AC_PASSES:
+     case JXL_ENC_FRAME_SETTING_PALETTE_COLORS:
+     case JXL_ENC_FRAME_SETTING_LOSSY_PALETTE:
+     case JXL_ENC_FRAME_SETTING_COLOR_TRANSFORM:
+diff --git a/tools/cjxl_main.cc b/tools/cjxl_main.cc
+index 4091bae0..61ad5bea 100644
+--- a/tools/cjxl_main.cc
++++ b/tools/cjxl_main.cc
+@@ -146,11 +146,12 @@ struct CompressArgs {
+                            &progressive, &SetBooleanTrue, 1);
+ 
+     cmdline->AddOptionValue(
+-        '\0', "group_order", "0|1",
++        '\0', "group_order", "0|1|2",
+         "Order in which groups are stored in the codestream for progressive "
+         "rendering, default = 0.\n"
+-        "    0 = scanline order. 1 = center-first order.",
+-        &group_order, &ParseOverride, 1);
++        "    0 = scanline order. 1 = center-first order.\n"
++        "    2 = custom order read from group_order.txt.",
++        &group_order, &ParseInt64, 1);
+ 
+     cmdline->AddOptionValue(
+         '\0', "container", "0|1",
+@@ -286,6 +287,12 @@ struct CompressArgs {
+         "512x512 and 64x64 passes.",
+         &progressive_dc, &ParseInt64, 2);
+ 
++    cmdline->AddOptionValue(
++        '\0', "force_ac_passes", "-1..11",
++        "Force the number of AC progressive passes for VarDCT. "
++        "-1 = encoder chooses, 1..11 = override.",
++        &force_ac_passes, &ParseInt64, 2);
++
+     cmdline->AddOptionValue(
+         '\0', "resampling", "-1|1|2|4|8",
+         "Resampling for color channels, default = -1.\n"
+@@ -503,6 +510,7 @@ struct CompressArgs {
+   bool qprogressive_ac = false;
+   bool modular_lossy_palette = false;
+   int64_t progressive_dc = -1;
++  int64_t force_ac_passes = -1;
+   int64_t upsampling_mode = -1;
+   int32_t premultiply = -1;
+   bool already_downsampled = false;
+@@ -512,7 +520,7 @@ struct CompressArgs {
+   jxl::Override dots = jxl::Override::kDefault;
+   jxl::Override patches = jxl::Override::kDefault;
+   jxl::Override gaborish = jxl::Override::kDefault;
+-  jxl::Override group_order = jxl::Override::kDefault;
++  int64_t group_order = -1;
+   jxl::Override compress_boxes = jxl::Override::kDefault;
+   jxl::Override noise = jxl::Override::kDefault;
+ 
+@@ -691,7 +699,6 @@ void ProcessFlags(const jxl::extras::Codec codec,
+   ProcessBoolFlag(args->dots, JXL_ENC_FRAME_SETTING_DOTS, params);
+   ProcessBoolFlag(args->patches, JXL_ENC_FRAME_SETTING_PATCHES, params);
+   ProcessBoolFlag(args->gaborish, JXL_ENC_FRAME_SETTING_GABORISH, params);
+-  ProcessBoolFlag(args->group_order, JXL_ENC_FRAME_SETTING_GROUP_ORDER, params);
+   ProcessBoolFlag(args->noise, JXL_ENC_FRAME_SETTING_NOISE, params);
+ 
+   params->allow_expert_options = args->allow_expert_options;
+@@ -770,17 +777,25 @@ void ProcessFlags(const jxl::extras::Codec codec,
+     if (args->progressive_dc == -1) {
+       args->progressive_dc = 1;
+     }
+-    args->group_order = jxl::Override::kOn;
++    if (args->group_order == -1) {
++      args->group_order = 1;
++    }
+     args->responsive = 1;
+     responsive_set = true;
+   }
+ 
+-  if (args->group_order != jxl::Override::kOn &&
++  if (args->group_order != 1 &&
+       (args->center_x != -1 || args->center_y != -1)) {
+     std::cerr << "Invalid flag combination. Setting --center_x or --center_y "
+               << "requires setting --group_order=1.\n";
+     exit(EXIT_FAILURE);
+   }
++  if (args->group_order != -1) {
++    ProcessFlag<int64_t>(
++        "group_order", args->group_order, JXL_ENC_FRAME_SETTING_GROUP_ORDER,
++        params, [](int64_t x) { return (0 <= x && x <= 2); },
++        "Valid values are {0, 1, 2}.");
++  }
+   ProcessFlag<int64_t>(
+       "center_x", args->center_x, JXL_ENC_FRAME_SETTING_GROUP_ORDER_CENTER_X,
+       params, [](int64_t x) { return (x >= -1); },
+@@ -796,6 +811,13 @@ void ProcessFlags(const jxl::extras::Codec codec,
+       JXL_ENC_FRAME_SETTING_PROGRESSIVE_DC, params,
+       [](int64_t x) { return (-1 <= x && x <= 2); },
+       "Valid range is {-1, 0, 1, 2}.");
++  if (args->force_ac_passes != -1) {
++    ProcessFlag<int64_t>(
++        "force_ac_passes", args->force_ac_passes,
++        JXL_ENC_FRAME_SETTING_FORCE_AC_PASSES, params,
++        [](int64_t x) { return (1 <= x && x <= 11); },
++        "Valid range is {1..11}.");
++  }
+   ProcessFlag("progressive_ac", static_cast<int64_t>(args->progressive_ac),
+               JXL_ENC_FRAME_SETTING_PROGRESSIVE_AC, params);
+ 

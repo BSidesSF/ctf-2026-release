@@ -1,0 +1,21 @@
+<html>
+
+<head>
+    <title> Three Questions Part 3</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+
+<body class="text-center form-body">
+    <div class="box">
+        <h3>Admin Message</h3>
+        {% if message and message != "None" %}
+        <div class="admin-payload">{{ message | safe }}</div>
+        {% else %}
+        <p class="muted">No message available.</p>
+        {% endif %}
+        <a href="/login">Return login</a> Or <a href="/new-game">Reset Game</a>
+    </div>
+</body>
+
+</html>

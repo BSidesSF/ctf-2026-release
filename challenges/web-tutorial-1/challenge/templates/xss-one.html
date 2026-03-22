@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Web Tutorial 1 | BSidesSF CTF 2026</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+
+<body>
+    <div class="layout">
+        <header class="site-header">
+            <div class="site-brand-block">
+                <p class="site-kicker">BSidesSF CTF 2026</p>
+                <span class="site-brand">Web Tutorial 1</span>
+            </div>
+        </header>
+        <main class="main">
+            <div class="page-shell">
+                <section class="content challenge-home">
+                    <div class="hero-panel">
+                        <p class="eyebrow">Cross-Site Scripting</p>
+                        <h1>Can you steal the flag?</h1>
+                        <p class="hero-copy">
+                            Build an XSS payload that reaches the admin, reads <code>/xss-one-flag</code>,
+                            and exfiltrates the response before the page closes.
+                        </p>
+                        <div class="challenge-note">
+                            Only the admin can view the flag route, so your payload has to execute in the
+                            admin session and send the result back to infrastructure you control.
+                        </div>
+                        <div class="banner-frame">
+                            <img src="{{ url_for('static', filename='img/banner.jpg') }}" class="banner-img" alt="Web challenge banner">
+                        </div>
+                    </div>
+                    <div class="work-panel">
+                        <section class="panel-card">
+                            <p class="card-label">Mission</p>
+                            <h2>Use the review flow against the admin</h2>
+                            <p>
+                                Every payload submitted here is forwarded to the admin reviewer. Send a JavaScript payload that
+                                will fetch the flag, and send it to a request bin or server you control.
+                            </p>
+                        </section>
+                        <section class="panel-card">
+                            <div class="panel-heading">
+                                <div>
+                                    <p class="card-label">Hints</p>
+                                    <h2>Expand only what you need</h2>
+                                </div>
+                                <p class="panel-copy">The challenge can be solved entirely in the browser.</p>
+                            </div>
+                            <details class="hint-card" open>
+                                <summary>Hint 1</summary>
+                                <div class="hint-body">
+                                    <p>You'll need an XSS payload that bypasses this CSP:</p>
+                                    <pre><code>default-src 'self' 'unsafe-inline';
+script-src 'self' 'unsafe-inline';
+connect-src *;
+style-src-elem 'self' fonts.googleapis.com fonts.gstatic.com;
+font-src 'self' fonts.gstatic.com fonts.googleapis.com</code></pre>
+                                </div>
+                            </details>
+                            <details class="hint-card">
+                                <summary>Hint 2</summary>
+                                <div class="hint-body">
+                                    <p>Notice that <code>unsafe-inline</code> is allowed. Start by trying:</p>
+                                    <pre><code>&lt;script&gt;alert(1);&lt;/script&gt;</code></pre>
+                                </div>
+                            </details>
+                            <details class="hint-card">
+                                <summary>Hint 3</summary>
+                                <div class="hint-body">
+                                    <p>Only the admin can view <code>/xss-one-flag</code>, so you need two requests.</p>
+                                    <p>One request should fetch the flag and the second should send it back to you.</p>
+                                    <p>Starter snippet:</p>
+                                    <pre><code>var xhr = new XMLHttpRequest();
+xhr.open('GET', '/xss-one-flag', true);</code></pre>
+                                    <p>You can exfiltrate the result to a public request bin.</p>
+                                </div>
+                            </details>
+                        </section>
+                        <section class="panel-card submit-card">
+                            <p class="card-label">Payload Submission</p>
+                            <h2>Send a payload to the admin</h2>
+                            <p class="panel-copy">
+                                Try to read <code>/xss-one-flag</code> as the admin. Anything submitted here will be
+                                rendered for the admin reviewer.
+                            </p>
+                            <form action="/xss-one-result" method="post" class="payload-form">
+                                <label class="form-label" for="payload">Payload</label>
+                                <textarea class="form-control payload-input" id="payload" name="payload" rows="10" cols="60" placeholder="Enter your payload..." spellcheck="false" autocapitalize="off"></textarea>
+                                <div class="form-helper">Inline script execution is allowed. Use that to your advantage.</div>
+                                <button type="submit" class="submit-btn" value="submit">
+                                    Send to Admin
+                                </button>
+                            </form>
+                        </section>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+</body>
+
+</html>

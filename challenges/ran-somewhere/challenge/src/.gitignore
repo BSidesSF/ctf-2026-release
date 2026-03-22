@@ -1,0 +1,5 @@
+*.o
+symtool
+ran-somewhere
+ran-somewhere.dbg
+*.o.dSYM

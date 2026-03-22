@@ -1,0 +1,7 @@
+Date: 2026-02-09
+
+Weekly Reflection
+- Kept phone notifications off for deep work blocks.
+- Need to improve bedtime consistency to avoid late starts.
+- Follow up with Alex about the staging deployment checklist.
+- CTF{c2itthatth3fil3sar3f0und}

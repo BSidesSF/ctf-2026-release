@@ -1,0 +1,1 @@
+../challenge/crossworthy2026.txt

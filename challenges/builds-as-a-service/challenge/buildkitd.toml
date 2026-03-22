@@ -1,0 +1,4 @@
+# This is not related to the challenge and can be ignored.
+# We're setting this so we don't run into Docker Hub rate limits.
+[registry."docker.io"]
+  mirrors = ["mirror.gcr.io"]

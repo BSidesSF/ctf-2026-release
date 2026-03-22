@@ -1,0 +1,6 @@
+Date: 2026-01-12
+
+Project Notes:
+- Build a tiny CLI to track weekly goals.
+- Try adding CSV export so I can review progress monthly.
+- Keep scope small: no web UI until command set is stable.

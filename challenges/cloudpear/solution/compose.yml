@@ -1,0 +1,27 @@
+services:
+  challenge:
+    build:
+      context: ../challenge
+      dockerfile: Dockerfile
+    container_name: ja4_challenge
+    environment:
+      CALIBRATE: ${CALIBRATE:-0}
+      PUBLIC_HTTPS_PORT: 8443
+    ports:
+      - "18080:8080"
+      - "18443:8443"
+
+  og_browser:
+    build:
+      context: ..
+      dockerfile: solution/browser/Dockerfile
+    container_name: og_browser
+    depends_on:
+      challenge:
+        condition: service_healthy
+    environment:
+      FIREFOX_URL: http://challenge:8080/
+      SCREEN_GEOMETRY: 1280x800x24
+    ports:
+      - "5900:5900"
+      - "6080:6080"

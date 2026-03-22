@@ -1,0 +1,30 @@
+I do not hack for gold or glory,
+I do not hack to watch the churn,
+I just want a safer story,
+So the systems don’t crash and burn.
+So I will knock before I enter,
+I will report what I can see,
+Because the best kind of hacker
+Makes things better.
+ 
+I question quirks, not to blame,
+I audit code, manual and fuzz,
+I probe each vector, not to shame,
+So systems thrive without the buzz.
+So I will knock before I enter,
+I leave clear logs for all to see,
+Because the best kind of hacker
+Makes things better.
+ 
+So I will knock before I enter,
+The door stays strong, not torn apart,
+I pause, request, then recenter,
+I leave things safer than the start.
+Turn off the fear, turn on the light,
+We choose what’s right with care, 
+not might,
+Because the best kind of hacker
+Will make things better,
+Now and forever.
+ 
+CTF{cyberpunkhacking}

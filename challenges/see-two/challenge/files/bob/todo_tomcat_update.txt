@@ -1,0 +1,11 @@
+Tomcat Update TODO
+1. Back up current Tomcat config and webapps.
+2. Confirm current Java version compatibility.
+3. Download target Tomcat release and verify checksum.
+4. Stop Tomcat service cleanly.
+5. Deploy new Tomcat binaries to staging path.
+6. Copy over server.xml and context configs carefully.
+7. Update service unit or startup scripts if needed.
+8. Start Tomcat and verify app health endpoints.
+9. Check catalina.out and application logs for errors.
+10. Document version change and rollback steps.

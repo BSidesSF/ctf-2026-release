@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three Questions Part 3</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+
+<body class="home-body">
+    <div class="game-wrap">
+        <header class="game-header">
+            <h1>Contact Admin</h1>
+            <p class="subtitle">Send a message for admin review.</p>
+        </header>
+
+        <section class="panel">
+            <form action="/admin-message" method="POST">
+                <label for="message-input" class="form-label">Message</label>
+                <textarea id="message-input" name="message" class="form-control" rows="6" required
+                    placeholder="Type your message to admin"></textarea>
+                <button type="submit" class="btn btn-primary mt-3">Send message</button>
+            </form>
+        </section>
+
+        <a href="/home" class="btn btn-secondary btn-large btn-block mt-3">Back to game</a>
+        <a href="/logout" class="btn btn-secondary btn-large btn-block mt-2">Logout</a>
+    </div>
+</body>
+
+</html>

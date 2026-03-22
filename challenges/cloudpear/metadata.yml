@@ -1,0 +1,33 @@
+version: beta1
+name: cloudpear
+author: mandatory
+flag: "CTF{oldschool_cool_browser}"
+summary: Match a legacy browser fingerprint to pass CloudPear's firewall.
+description: |
+  The admin that used to work here never updated his browser and now we can't
+  get back in! I can't figure out how the hell he is blocking us, can you
+  figure this out?
+value: 1000
+tags:
+  - Web
+  - Net
+port: 443
+containerPort: 8443
+exposedPort: 443
+protocol: https
+use_http_loadbalancer: false
+flag_path: /home/ctf/flag.txt
+mount_flag_secret: true
+replicas: 10
+environ:
+  HTTP_PORT: "8080"
+  HTTPS_PORT: "8443"
+  PUBLIC_HTTPS_PORT: "443"
+monitor:
+  insecure: true
+security:
+  deny_egress: true
+  drop_all_caps: true
+notes: |
+  Direct TLS is required because the challenge computes JA4 from the client
+  handshake. This cannot sit behind the normal HTTPS ingress terminator.

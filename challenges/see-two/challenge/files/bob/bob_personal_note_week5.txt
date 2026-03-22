@@ -1,0 +1,7 @@
+Date: 2026-02-02
+
+Project Notes:
+- Build a tiny CLI to track weekly goals.
+- Try adding CSV export so I can review progress monthly.
+- Keep scope small: no web UI until command set is stable.
+- CTF{c2itthatth3fil3sar3f0und}
